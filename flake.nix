@@ -29,7 +29,7 @@
         python3Packages.weasyprint
       ];
       nativeBuildInputs = buildInputs;
-      npmDepsHash = "sha256-UXg1pdRYSPoSpdiUVb36AlxSbl3yXOqTNkfNW7ILPpc=";
+      npmDepsHash = "sha256-l81ob4hFuz92X30RIHtWHBPgx0Sy5aw26iwH0RzwqZo=";
     in {
       devShells.default = pkgs.mkShell {
         inherit buildInputs;
