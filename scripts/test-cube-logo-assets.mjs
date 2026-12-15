@@ -50,6 +50,16 @@ try {
     ]
     const density =
       foreground / ((bounds[2] - bounds[0] + 1) * (bounds[3] - bounds[1] + 1))
+    if (l.name === 'React' || l.name === 'Git') {
+      const [left, top, right, bottom] = bounds
+      assert.ok(right - left + 1 >= 75, `${l.name}: logo fills the intended width`)
+      const ratio = (right - left + 1) / (bottom - top + 1)
+      const expectedRatio = l.name === 'React' ? 78 / 70 : 1
+      assert.ok(
+        Math.abs(ratio - expectedRatio) < 0.06,
+        `${l.name}: logo keeps its shape (${ratio})`
+      )
+    }
     assert.ok(
       foreground > 80 && foreground < 6000,
       `${l.name}: not blank or a solid tile (${foreground})`
