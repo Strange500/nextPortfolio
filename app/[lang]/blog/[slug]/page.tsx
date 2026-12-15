@@ -11,6 +11,7 @@ import {
   type BlogHeading
 } from '@/lib/blog-headings'
 import { articleComponents } from '@/components/blog/ArticleContent'
+import ArticleComments from '@/components/blog/ArticleComments'
 
 export const dynamicParams = false
 export function generateStaticParams() {
@@ -93,7 +94,7 @@ export default async function BlogPostPage({ params }: Props) {
             </nav>
           </details>
           <article className='blog-prose'>{content}</article>
-          <div className='blog-article-end'>
+          <div className='blog-article-end' data-reading-end>
             <Link href={`/${lang}/blog`}>
               ← {fr ? 'Retour au carnet' : 'Back to field notes'}
             </Link>
@@ -101,6 +102,7 @@ export default async function BlogPostPage({ params }: Props) {
               {fr ? 'En discuter' : 'Let’s discuss'} ↗
             </Link>
           </div>
+          <ArticleComments key={`${lang}/${slug}`} lang={lang} slug={slug} />
         </div>
         <aside className='blog-toc'>
           <nav aria-label={fr ? 'Sommaire de l’article' : 'Article contents'}>

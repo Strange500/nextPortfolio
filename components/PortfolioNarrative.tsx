@@ -8,6 +8,7 @@ import { contextTechnologies, technologyTitle } from '@/data/cube-context'
 import { cubeTechnologyNames } from '@/data/cube-context'
 import '../app/scroll-scene.css'
 import { ResumeDropdown } from './ResumeDropdown'
+import DeploymentInfo from './DeploymentInfo'
 
 type Language = 'en' | 'fr'
 
@@ -862,6 +863,7 @@ frame buffers → canvas → visible faces`}</code>
           <a href='https://github.com/Strange500/nextPortfolio'>
             {t('Source code', 'Code source')} ↗
           </a>
+          <DeploymentInfo lang={lang} />
         </div>
       </footer>
     </main>

@@ -61,6 +61,10 @@
           #!/usr/bin/env sh
           export HOSTNAME="''${HOSTNAME:-0.0.0.0}"
           export PORT="''${PORT:-8080}"
+          export PORTFOLIO_REVISION="''${PORTFOLIO_REVISION:-${self.rev or ""}}"
+          if [ -z "''${PORTFOLIO_STATE_DIR:-}" ] && [ -z "''${STATE_DIRECTORY:-}" ]; then
+            export PORTFOLIO_STATE_DIR="''${XDG_STATE_HOME:-$HOME/.local/state}/portfolio/$PORT"
+          fi
           exec ${nodejs}/bin/node "$(dirname "$0")/../server.js"
           EOF
           chmod +x $out/bin/portfolio
@@ -84,6 +88,11 @@
             default = 8080;
             description = "Port on which the Next.js server listens (bound to localhost).";
           };
+          adminPasswordFile = lib.mkOption {
+            type = lib.types.nullOr lib.types.str;
+            default = null;
+            description = "Runtime path to the portfolio administration password file.";
+          };
         };
 
         config = lib.mkIf config.services.portfolio.enable {
@@ -99,6 +108,10 @@
               ExecStart = "${pkg}/bin/portfolio";
               Restart = "always";
               DynamicUser = true;
+              StateDirectory = "portfolio";
+              StateDirectoryMode = "0700";
+            } // lib.optionalAttrs (config.services.portfolio.adminPasswordFile != null) {
+              LoadCredential = "portfolio-admin-password:${config.services.portfolio.adminPasswordFile}";
             };
           };
         };

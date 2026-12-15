@@ -1,0 +1,99 @@
+.portfolio-deployment {
+  display: block;
+  margin-block-start: .65rem;
+  color: var(--portfolio-muted);
+  font-size: .75rem;
+  line-height: 1.5;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.portfolio-comments {
+  margin-block: 2rem;
+  padding-block-start: 1.5rem;
+  border-top: 1px solid var(--portfolio-line);
+  color: var(--portfolio-ink);
+}
+
+.portfolio-comments h2, .portfolio-admin h2 {
+  font-size: 1.35rem;
+  font-weight: 650;
+  margin-block-end: .75rem;
+}
+
+.portfolio-muted, .portfolio-comments time {
+  color: var(--portfolio-muted);
+  font-size: .9rem;
+}
+
+.portfolio-form {
+  display: grid;
+  gap: .75rem;
+  margin-block: 1rem;
+}
+
+.portfolio-form label {
+  display: grid;
+  gap: .3rem;
+}
+
+.portfolio-form input, .portfolio-form textarea, .portfolio-admin button, .portfolio-form button {
+  padding: .5rem .75rem;
+  border: 1px solid var(--portfolio-line);
+  border-radius: .25rem;
+  background: var(--portfolio-panel);
+  color: var(--portfolio-ink);
+}
+
+.portfolio-form textarea { resize: vertical; }
+.portfolio-form button, .portfolio-admin button { cursor: pointer; }
+.portfolio-form button:disabled { opacity: .6; cursor: wait; }
+
+.portfolio-comments-list li {
+  border-top: 1px solid var(--portfolio-line);
+  padding-block: .8rem;
+  overflow-wrap: anywhere;
+}
+
+.portfolio-comments-list p { white-space: pre-wrap; }
+
+.portfolio-admin {
+  position: relative;
+  margin-inline: auto;
+  max-width: 62rem;
+  padding: clamp(1.25rem, 5vw, 4rem);
+  color: var(--portfolio-ink);
+}
+
+.portfolio-admin h1 { font-size: clamp(1.75rem, 4vw, 2.75rem); font-weight: 650; }
+.portfolio-admin section { margin-block: 2rem; }
+.portfolio-admin .portfolio-form { max-width: 25rem; }
+.portfolio-admin-header, .portfolio-admin-tabs, .portfolio-admin li form {
+  display: flex;
+  gap: .75rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.portfolio-admin-header { justify-content: space-between; margin-block-end: 1rem; }
+.portfolio-admin-tabs { margin-block: .75rem; }
+.portfolio-admin-tabs a { padding: .35rem .65rem; border-radius: .25rem; }
+.portfolio-admin-tabs a[aria-current] { background: var(--portfolio-panel); font-weight: 650; }
+.portfolio-admin a { text-decoration: underline; text-underline-offset: .15em; }
+
+.portfolio-chart {
+  display: flex;
+  gap: 2px;
+  align-items: end;
+  height: 7rem;
+  margin-block: 1rem;
+  border-bottom: 1px solid var(--portfolio-line);
+}
+.portfolio-chart span { flex: 1; background: var(--portfolio-acid); }
+.portfolio-table { overflow-x: auto; margin-block: 1rem; }
+.portfolio-table table { width: 100%; text-align: left; }
+.portfolio-table caption { text-align: left; font-weight: 650; }
+.portfolio-table th, .portfolio-table td {
+  border-bottom: 1px solid var(--portfolio-line);
+  padding: .45rem .5rem;
+}
+.portfolio-table td:first-child { overflow-wrap: anywhere; }
