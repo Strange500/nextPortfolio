@@ -1,0 +1,30 @@
+name: Request NixOS portfolio deployment
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nixos-config-portfolio-deploy
+  cancel-in-progress: false
+
+jobs:
+  dispatch-flake-update:
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger the NixOS flake update workflow
+        env:
+          GH_TOKEN: ${{ secrets.NIXOS_CONFIG_ACTIONS_TOKEN }}
+        run: |
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo "::error::Add the NIXOS_CONFIG_ACTIONS_TOKEN repository secret before enabling automatic deployments."
+            exit 1
+          fi
+
+          gh workflow run update.yml --repo Strange500/nixos-config --ref main
