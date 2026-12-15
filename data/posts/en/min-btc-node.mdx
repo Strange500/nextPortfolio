@@ -1,12 +1,12 @@
 ---
 title: "min-btc-node: following a Bitcoin address without downloading every block"
 date: "2026-12-15"
-summary: "From TCP packets to BIP157/158 compact filters: what a small Rust client can learn from the network and why the balance also depends on the order of its replies."
+summary: "How a Rust Bitcoin client scans compact filters in parallel, applies blocks in chain order and resumes tracking after a restart."
 tags: ["Rust", "Bitcoin", "Networking", "Concurrency"]
 ---
 
 <Tldr title="The essentials">
-I wrote a Bitcoin client in Rust to understand how to follow payments directly over the peer-to-peer network. It downloads headers, checks compact filters against scripts on the local machine and requests blocks whose filters match. It also taught me a lesson about concurrency: once downloads can finish in parallel, I have to decide in which order to apply their results.
+I wrote a Bitcoin client in Rust to follow payments directly over the peer-to-peer network. It downloads headers and checks compact filters against scripts on the local machine. The tricky part comes when peers reply at different speeds: the client has to apply the selected blocks in chain order and save a consistent checkpoint.
 </Tldr>
 
 ## Start with an address and work back to the protocol
@@ -17,48 +17,55 @@ The first commit in June 2026 starts with the connection. The next ones add `ver
 
 ## Give each piece of state an owner
 
-DNS discovery yields peer addresses. The program opens up to three connections concurrently. Each worker owns its TCP stream and a buffer of pending bytes: one read can contain part of a message or several messages at once. The decoder uses the 24-byte P2P header to recover the message boundaries, and checks the network marker and payload checksum. [Client startup](https://github.com/Strange500/min-btc-node/blob/d3545524be4e8c8435360719beaed6f53dd8f5b8/node/src/main.rs) · [Packet decoding](https://github.com/Strange500/min-btc-node/blob/d3545524be4e8c8435360719beaed6f53dd8f5b8/node/src/network/packet.rs)
+DNS discovery yields peer addresses. The program opens up to three connections concurrently by default. The `--peers` option lets you set a limit between 1 and 16. Each worker owns its TCP stream and a buffer of pending bytes: one read can contain part of a message or several messages at once. The decoder uses the 24-byte P2P header to recover the message boundaries, and checks the network marker and payload checksum. [Client startup](https://github.com/Strange500/min-btc-node/blob/f442fbdd85b393c70c6de24c4abf183d3627d6e4/node/src/main.rs) · [Packet decoding](https://github.com/Strange500/min-btc-node/blob/f442fbdd85b393c70c6de24c4abf183d3627d6e4/node/src/network/packet.rs)
 
-Workers know how to talk to their peer. The `PeerManager` owns the chain state, the request queue and the jobs in flight. They communicate through Tokio `mpsc` channels. The Ratatui interface receives a copy of the state over a `watch` channel. It displays progress, peers and tracked outputs without making decisions about synchronization. This split lets me read the networking logic without having to follow the terminal rendering at the same time. [The coordinator](https://github.com/Strange500/min-btc-node/blob/d3545524be4e8c8435360719beaed6f53dd8f5b8/node/src/network/manager.rs)
+Workers know how to talk to their peer. The `PeerManager` owns the chain state, the request queue and the jobs in flight. They communicate through Tokio `mpsc` channels. The Ratatui interface receives a copy of the state over a `watch` channel. It displays progress, peers, the balance and recent activity without making decisions about synchronization. This split lets me read the networking logic without having to follow the terminal rendering at the same time. [The coordinator](https://github.com/Strange500/min-btc-node/blob/f442fbdd85b393c70c6de24c4abf183d3627d6e4/node/src/network/manager.rs)
 
-On startup, the client resumes from headers saved in `headers.dat` or starts at the genesis block hash. It sends `getheaders` and requests the next batch when a full batch of 2,000 headers adds new entries. Each saved header takes 80 bytes. A header carries details about its block, including the previous block hash and the Merkle root. Reading the transactions still requires fetching the block. [Chain state](https://github.com/Strange500/min-btc-node/blob/d3545524be4e8c8435360719beaed6f53dd8f5b8/node/src/chain.rs) · [Header structure](https://github.com/Strange500/min-btc-node/blob/d3545524be4e8c8435360719beaed6f53dd8f5b8/primitives/src/block.rs)
+On startup, the client resumes from headers saved in `headers.dat` or starts at the genesis block hash. It sends `getheaders` and requests the next batch when a full batch of 2,000 headers adds new entries. Each saved header takes 80 bytes. A header carries details about its block, including the previous block hash and the Merkle root. Reading the transactions still requires fetching the block. [Chain state](https://github.com/Strange500/min-btc-node/blob/f442fbdd85b393c70c6de24c4abf183d3627d6e4/node/src/chain.rs) · [Header structure](https://github.com/Strange500/min-btc-node/blob/f442fbdd85b393c70c6de24c4abf183d3627d6e4/primitives/src/block.rs)
 
 ## Ask for a filter before asking for a block
 
-On the network, a payment is represented by a transaction output associated with a script. The client turns the addresses it tracks into scripts and checks those bytes against filters on the local machine. A filter summarizes a block. If the check returns a match, I request the block and inspect its transactions. The match can be a false positive, so the filter tells me where to look and the block lets me check whether an output really matches.
+On the network, a payment is represented by a transaction output associated with a script. The client turns the addresses it tracks into scripts and checks those bytes against filters on the local machine. A filter summarizes a block. If the check returns a match, I record the block hash so I can request it when processing its batch. The match can be a false positive, so the filter tells me where to look and the block lets me check whether an output really matches.
 
 ```mermaid
 flowchart TD
     HEAD[Block headers] --> FILTER[Compact filters]
     LOCAL[Locally tracked scripts] --> MATCH{Match?}
     FILTER --> MATCH
-    MATCH -->|Yes| BLOCK[Download the block]
+    MATCH -->|Yes| BLOCK[Keep the block hash]
     MATCH -->|No| NEXT[Continue scanning]
-    BLOCK --> OUTPUTS[Add received outputs and remove spent ones]
+    BLOCK --> WALLET[Download and apply in height order]
+    WALLET --> SAVE[Save the completed batch in SQLite]
 ```
 
 [BIP157](https://bips.dev/157/) describes how clients exchange filters with peers. [BIP158](https://bips.dev/158/) describes what goes into them. A basic filter covers scripts from newly created outputs and from previous outputs spent in the block, among other rules. That second group matters: keeping a balance also means spotting spending.
 
-The format made me read the data bit by bit. The code first reads the number of items in the filter. It hashes each script it is looking for with SipHash, using a key derived from the block hash, and maps the result into the filter's range. Filter values are ordered, and their successive differences are encoded with Golomb–Rice coding. Sorting the local targets lets me advance through both sequences together instead of decoding from the start for every script. [Rust filter implementation](https://github.com/Strange500/min-btc-node/blob/d3545524be4e8c8435360719beaed6f53dd8f5b8/primitives/src/gcs.rs)
+The format made me read the data bit by bit. The code first reads the number of items in the filter. It hashes each script it is looking for with SipHash, using a key derived from the block hash, and maps the result into the filter's range. Filter values are ordered, and their successive differences are encoded with Golomb–Rice coding. Sorting the local targets lets me advance through both sequences together instead of decoding from the start for every script. [Rust filter implementation](https://github.com/Strange500/min-btc-node/blob/f442fbdd85b393c70c6de24c4abf183d3627d6e4/primitives/src/gcs.rs)
 
 The scripts being checked stay local. A peer can still observe the block requests that follow the scan. That limits the privacy this prototype can offer. [BIP157 privacy considerations](https://bips.dev/157/#privacy-considerations)
 
 ## One request, several replies
 
-Filters changed the contract between a worker and the coordinator. A `headers` message completes a `getheaders` job. A `getcfilters` request for a range can produce one `cfilter` message per block. As soon as the first filter arrives, the coordinator can look for a match and schedule a block download. The worker has to keep listening for the other filters.
+Filters changed the contract between a worker and the coordinator. A `headers` message completes a `getheaders` job. A `getcfilters` request for a range can produce one `cfilter` message per block.
 
-I added `IntermediateResult` to express that difference. An intermediate filter is processed on arrival and refreshes the timestamp used to detect inactive jobs. The worker completes the job when the filter it receives carries the requested stop hash. Ranges go to peers that advertise `NODE_COMPACT_FILTERS`. That capability helps schedule the work. The prototype does not treat it as proof that the replies are correct. [Receiving filters](https://github.com/Strange500/min-btc-node/blob/d3545524be4e8c8435360719beaed6f53dd8f5b8/node/src/network/peer.rs) · [Handling intermediate results](https://github.com/Strange500/min-btc-node/commit/d3545524be4e8c8435360719beaed6f53dd8f5b8)
+The first version distinguished intermediate results from final ones. Now each filter goes to the coordinator, which checks that its block hash matches the next expected height. It decodes the filter, records the height and hash if there is a match, and updates the job's activity timestamp. The peer becomes available again once the whole batch has arrived. If the job needs to be retried, the coordinator starts the batch again. Filter requests go to peers that advertise `NODE_COMPACT_FILTERS`. [Receiving filters](https://github.com/Strange500/min-btc-node/blob/f442fbdd85b393c70c6de24c4abf183d3627d6e4/node/src/network/peer.rs) · [Scheduling and checking batches](https://github.com/Strange500/min-btc-node/blob/f442fbdd85b393c70c6de24c4abf183d3627d6e4/node/src/network/manager.rs)
 
-## When the balance depends on the order of replies
+## Download filters in parallel, apply blocks in order
 
-An unspent transaction output is a **UTXO**. In the prototype, a block can add outputs that match the tracked scripts and remove outputs spent by its transaction inputs. The interface sums the values of the outputs still in memory.
+An unspent transaction output is a **UTXO**. To track the balance, the wallet adds outputs that match the tracked scripts and removes outputs as transactions spend them.
 
-Consider two blocks. The first creates a **100,000-satoshi** output for the tracked address. The second spends it. If the peer downloading the second block replies first, the client looks for an output to remove and finds nothing. When the first block arrives, it adds 100,000 satoshis even though the output has already been spent. This is a worked example based on the code's behavior, without a measurement on the live network.
+In the first version, every block changed the balance as soon as it arrived. Suppose one block creates a **100,000-satoshi** output and the next spends it. If the second download finishes first, the wallet finds nothing to remove. It then adds 100,000 satoshis when it processes the first block. This example illustrates how the old code behaved. [Original output updates](https://github.com/Strange500/min-btc-node/blob/d3545524be4e8c8435360719beaed6f53dd8f5b8/node/src/network/manager.rs)
 
-The problem is where the state changes: today, the coordinator applies a block as soon as it receives it. I would keep downloads concurrent and advance the scan in height order, waiting for relevant blocks still in flight. A local test that delivers the same blocks in both orders would show whether the final balance is consistent. [Updating tracked outputs](https://github.com/Strange500/min-btc-node/blob/d3545524be4e8c8435360719beaed6f53dd8f5b8/node/src/network/manager.rs)
+The new version splits the scan into batches of **up to 1,000 filters**. Several peers can work in parallel, and the window can hold up to three batches per configured peer. A free peer can start a newer batch while the oldest still waits for a reply. The coordinator waits for every filter in the oldest batch, then requests its matching blocks **one at a time, in ascending height order**. It can update the wallet as each block arrives without accumulating full blocks in memory. [Batch scheduling](https://github.com/Strange500/min-btc-node/blob/f442fbdd85b393c70c6de24c4abf183d3627d6e4/node/src/network/manager.rs)
+
+## Resume the scan after a restart
+
+Once every filter in a batch has been scanned and its candidate blocks applied, the coordinator saves the last block's height and hash along with the wallet state in `wallet_scan.sqlite3`. The database keeps up to 16 checkpoints per scan. The network, tracked scripts and starting height identify a scan. On the next startup, the client resumes after the newest checkpoint whose hash matches the headers it knows about. [Checkpoint storage and recovery](https://github.com/Strange500/min-btc-node/blob/f442fbdd85b393c70c6de24c4abf183d3627d6e4/node/src/wallet.rs)
+
+The Ratatui dashboard shows the balance, latest incoming payment, recent history and scan progress. The README gives a public mainnet example: a receipt of **2,038,920 satoshis**, followed by a transaction that spends that output and returns **1,538,779 satoshis** to the same address. The second transaction therefore shows a net change of **−500,141 satoshis**. This example shows why adding up receipts alone gives the wrong balance. [Mainnet example and transactions](https://github.com/Strange500/min-btc-node/blob/f442fbdd85b393c70c6de24c4abf183d3627d6e4/README.md#follow-real-payments-on-mainnet)
 
 ## What the prototype can verify
 
-The code compares each new header hash to the target declared by that header. Enforcing the expected difficulty, selecting the chain by cumulative work and handling reorganizations are still open tasks. The current synchronization path also requests filters directly using known block headers. It does not check the filters against a chain of filter headers or recompute downloaded blocks' Merkle roots before updating outputs. The displayed balance is a way to observe the prototype and understand its choices. [Header checks](https://github.com/Strange500/min-btc-node/blob/d3545524be4e8c8435360719beaed6f53dd8f5b8/node/src/chain.rs) · [Synchronization path](https://github.com/Strange500/min-btc-node/blob/d3545524be4e8c8435360719beaed6f53dd8f5b8/node/src/network/manager.rs)
+The client now checks that a received block has the requested hash and recomputes its Merkle root from the transactions before applying their effects. For headers, it compares the hash to the declared target, while full difficulty checks, chain selection by cumulative work and reorganization handling remain open. Filters still are not checked against a chain of filter headers. The interface shows activity for tracked addresses and provides no way to sign or send transactions. [Header checks](https://github.com/Strange500/min-btc-node/blob/f442fbdd85b393c70c6de24c4abf183d3627d6e4/node/src/chain.rs) · [Checking downloaded blocks](https://github.com/Strange500/min-btc-node/blob/f442fbdd85b393c70c6de24c4abf183d3627d6e4/node/src/network/manager.rs)
 
-The experiment fits in two crates: `primitives` for formats and decoding, and `node` for connections, synchronization and the terminal. In the repository, `nix develop` opens the Rust environment and `cargo run --release -- --help` shows the client's options, including `--network` and `--address`. My favorite path through the code runs from `getcfilters` to the balance calculation. It lets you follow each decision from the message received to the value on screen. [Repository at the revision covered here](https://github.com/Strange500/min-btc-node/tree/d3545524be4e8c8435360719beaed6f53dd8f5b8)
+The repository contains two crates: `primitives` for formats and decoding, and `node` for connections, tracking and the terminal. `cargo run --release -- --help` lists the options. Use `--scan-from-height` to begin scanning filters at a known height. A fresh setup still needs to sync the block headers. Because `headers.dat` is shared within the working directory, use a separate directory for each network. [Repository at the revision covered here](https://github.com/Strange500/min-btc-node/tree/f442fbdd85b393c70c6de24c4abf183d3627d6e4)
