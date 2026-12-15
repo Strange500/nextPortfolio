@@ -22,6 +22,9 @@ import {
   type Quaternion
 } from '@/lib/cube-orientation'
 
+// Show React almost face-on with Git on top, as in the homepage preview.
+export const introCubeRotation = [0.51, 3.03, 0.05]
+
 const smooth = (p: number) => {
   const t = Math.max(0, Math.min(1, p))
   return t * t * (3 - 2 * t)
@@ -179,7 +182,7 @@ export function useCubeExplorer(
       const delta = between(d.point, point)
       state.current.orientation = multiply(
         delta,
-        state.current.orientation || fromEuler([0.32, 2.6, -0.08])
+        state.current.orientation || fromEuler(introCubeRotation)
       )
       const speed = rotationVector(delta).map(v => v / elapsed),
         blend = 1 - Math.exp(-elapsed * 22)
@@ -229,7 +232,7 @@ export function useCubeExplorer(
       stopCoast()
       state.current.orientation = multiply(
         fromVector(directions[e.key]),
-        state.current.orientation || fromEuler([0.32, 2.6, -0.08])
+        state.current.orientation || fromEuler(introCubeRotation)
       )
       patch({ pause: true })
     } else if (e.key === 'Enter' || e.key === ' ') {
@@ -252,7 +255,7 @@ export function useCubeExplorer(
   ) => {
     const s = state.current
     if (!s.orientation)
-      s.orientation = fromEuler(from === 0 ? a : [0.32, 2.6, -0.08])
+      s.orientation = fromEuler(introCubeRotation)
     if (reduced || !stable || from !== 0 || s.ui.selected || s.ui.catalog)
       stopCoast()
     if (stable && from === 0 && !s.drag && Math.hypot(...s.velocity) > 0.015) {
@@ -272,11 +275,12 @@ export function useCubeExplorer(
       const offset = s.offsets[from]
       if (from === 0) {
         s.introTime += dt
+        const rotationStep = dt * smooth(s.introTime / 1.2)
         s.orientation = multiply(
           fromVector([
-            Math.cos(s.introTime * 0.31) * 0.65 * 0.31 * dt,
-            0.42 * dt,
-            Math.cos(s.introTime * 0.23) * 0.28 * 0.23 * dt
+            Math.cos(s.introTime * 0.31) * 0.65 * 0.31 * rotationStep,
+            0.42 * rotationStep,
+            Math.cos(s.introTime * 0.23) * 0.28 * 0.23 * rotationStep
           ]),
           s.orientation
         )

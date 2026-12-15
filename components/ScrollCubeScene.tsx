@@ -8,7 +8,7 @@ import {
   loadCubeTechnologies,
   type CubeTechnology
 } from '@/lib/cube-technologies'
-import { useCubeExplorer } from './useCubeExplorer'
+import { introCubeRotation, useCubeExplorer } from './useCubeExplorer'
 import CubeExplorerControls from './CubeExplorerControls'
 
 const sections = ['intro', 'rust', 'testing', 'nix', 'bitcoin', 'contact']
@@ -30,7 +30,7 @@ const columns = 240,
   zoom = 3300
 const logicalSize = columns * 8
 const poses = [
-  { x: 0.74, size: 0.32, rotation: [0.32, 2.6, -0.08] },
+  { x: 0.74, size: 0.32, rotation: introCubeRotation },
   { x: 0.25, size: 0.34, rotation: [-1.08, 0.38, -0.12] },
   { x: 0.73, size: 0.34, rotation: [0.38, 1.12, -0.12] },
   { x: 0.75, size: 0.31, rotation: [0.32, -1.08, 0.12] },
@@ -343,7 +343,7 @@ export default function ScrollCubeScene({ lang }: { lang: 'en' | 'fr' }) {
         b.rotation,
         dt,
         reduced,
-        !transitioning && (from === to || p === 0)
+        !!cube && !transitioning && (from === to || p === 0)
       )
       const depths = normals.map(normal => rotate(normal, angles)[2])
       stage.current!.dataset.active = id

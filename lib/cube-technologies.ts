@@ -24,6 +24,7 @@ export function loadCubeTechnologies() {
         const image = new Image()
         image.src = `/logo/cube/${cubeLogoAssets[name]}.svg`
         await image.decode()
+        // The SVG roots declare intrinsic dimensions that match their viewBoxes.
         const scale = 78 / Math.max(image.naturalWidth, image.naturalHeight)
         const width = image.naturalWidth * scale,
           height = image.naturalHeight * scale
