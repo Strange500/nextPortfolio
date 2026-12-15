@@ -1,155 +1,41 @@
-# My Portfolio
+# Benjamin Roget — Engineering portfolio
 
-Welcome to my portfolio! This project is built with React and Next.js, showcasing my skills and projects.
+A bilingual portfolio and technical notebook about the software I build, from a Java test platform at Numih France to experiments with Rust, NixOS and Bitcoin.
 
-## Table of Contents
+[Portfolio in English](https://portfolio.qgroget.com/en) · [Portfolio en français](https://portfolio.qgroget.com/fr) · [Technical notes](https://portfolio.qgroget.com/en/blog) · [Download CV (EN)](https://portfolio.qgroget.com/resume.pdf) · [Télécharger le CV (FR)](https://portfolio.qgroget.com/resume-fr.pdf)
 
-- [About](#about)
-- [Features](#features)
-- [Technologies Used](#technologies-used)
-- [Getting Started](#getting-started)
-- [Deployment](#deployment)
-- [Contributing](#contributing)
-- [License](#license)
-- [Contact](#contact)
+![French homepage showing the CV download, the interactive ASCII cube and the chapter navigation](docs/img/portfolio-home.webp)
 
-## About
+## Explore the portfolio
 
-![1743020726_grim.png](docs/img/1743020726_grim.png)
+- **An interactive ASCII cube.** The renderer is written in Rust and compiled to WebAssembly. A canvas draws the result as the cube moves between chapters. You can turn it by dragging and explore the technologies shown on its faces. On mobile, the page scrolls normally and keeps a smaller cube in the introduction. [How the cube works](https://portfolio.qgroget.com/en/blog/ascii-cube-journey)
+- **Experience and projects.** The portfolio covers the automated test platform I worked on at Numih France, my NixOS infrastructure, and personal projects including a Bitcoin light client, an embedded Rust wallet prototype, a Java ray tracer and a chat application. [Numih case study](https://portfolio.qgroget.com/en/blog/automated-testing-framework) · [NixOS notes](https://portfolio.qgroget.com/en/blog/nixos-2026-reproducible) · [Bitcoin light client](https://portfolio.qgroget.com/en/blog/min-btc-node)
+- **Technical notes in French and English.** The articles explain how the projects work, why I made particular choices and where the implementations still have limits. [Browse the technical notes](https://portfolio.qgroget.com/en/blog)
 
-This portfolio is a representation of my work and abilities as a developer. It includes a collection of projects that highlight my skills and experiences. You can find information about my experiences, a list of the technologies I work with, and links to my projects.
+## Run locally
 
-## Features
+The frontend uses **Next.js 16, React 19 and TypeScript**. Use **Node.js 22.13 or later** and npm. The Rust/WASM package is checked in, so you can run the frontend with the commands below.
 
-- Responsive design that works on mobile and desktop
-- Smooth navigation between sections
-- Interactive project showcase with detailed descriptions
-
-## Technologies Used
-
-- [Next.js](https://nextjs.org/) - A React framework for building server-side rendered applications
-- [React](https://reactjs.org/) - A JavaScript library for building user interfaces
-- CSS Modules - For styling components
-- Node.js - For the server-side
-- My home server - For hosting the portfolio
-
-## Getting Started
-
-To get a local copy of this portfolio up and running, follow these steps:
-
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/Strange500/nextPortfolio.git
-   cd nextPortfolio
-   ```
-2. Install the dependencies:
-   ```bash
-    npm ci
-    ```
-3. Run the development server:
-   ```bash
-    npm run dev
-    ```
-4. Open [http://localhost:3000](http://localhost:3000) in your browser
-
-See [the development and visual-review guide](docs/local-development.md) for the
-locked Nix shell, exact Rust/WASM rebuild, standalone server, browser tests and
-the separate test deployment target.
-
-The [homepage design review](docs/homepage-design-review.md) explains the current
-readability choices and links to the visual checks.
-
-## Configuration
-
-The portfolio can show its deployment date and Git revision and run its own
-traffic dashboard and comment moderation. See [portfolio administration](docs/portfolio-admin.md)
-for storage, authentication and local setup.
-
-### Custom Projects Data File
-
-By default, project information is loaded from `data/projects.json`. You can specify a custom projects file using the `PROJECTS_FILE_PATH` environment variable:
-
-```bash
-# Use a custom projects file
-PROJECTS_FILE_PATH=path/to/your/projects.json npm run build
-
-# Or in development
-PROJECTS_FILE_PATH=path/to/your/projects.json npm run dev
+```sh
+git clone https://github.com/Strange500/nextPortfolio.git
+cd nextPortfolio
+npm ci
+npm run dev
 ```
 
-The projects JSON file should follow this structure:
-```json
-[
-  {
-    "order": 1,
-    "title": "Project Name",
-    "description": "Project description",
-    "tags": ["Tag1", "Tag2"],
-    "links": ["https://github.com/user/repo"],
-    "readme": "https://raw.githubusercontent.com/user/repo/main/README.md"
-  }
-]
-```
+Open [the English homepage](http://localhost:3000/en) or [the French homepage](http://localhost:3000/fr). With Nix installed, run `nix develop` before `npm ci` to use the project's pinned development tools.
 
-**Path Support**: The `PROJECTS_FILE_PATH` environment variable supports both relative and absolute paths:
-- Relative paths (e.g., `custom/projects.json`) are resolved from the project root
-- Absolute paths (e.g., `/opt/data/projects.json`) allow loading files from anywhere on the system
+| To change | Start here |
+| --- | --- |
+| Homepage chapters and navigation | [PortfolioNarrative.tsx](components/PortfolioNarrative.tsx) and [ScrollCubeScene.tsx](components/ScrollCubeScene.tsx) |
+| Technical notes and translations | Matching MDX files in [data/posts/en](data/posts/en) and [data/posts/fr](data/posts/fr) |
+| Cube renderer | [Rust source](https://github.com/Strange500/ascii-cube-rs), pinned in [flake.nix](flake.nix) and packaged under [wasm-cube](wasm-cube/) |
+| CV content and PDF generation | [CV pipeline](scripts/README.md). Run `npm run resume` with WeasyPrint available to regenerate the two default CVs. |
 
-**Error Handling**: If the specified file doesn't exist, contains invalid JSON, or is empty, the application will gracefully fall back to the default projects (same as `data/projects.json`) and log appropriate error messages. This ensures the portfolio always displays content even when custom project files have issues.
+The [development guide](docs/local-development.md) covers the exact WASM rebuild, `npm run build`, the standalone server and browser checks.
 
-## Resume Generation & Theming
+## Deployment and administration
 
-This portfolio acts as a single source of truth to automatically generate PDF resumes in both English and French. The resume pipeline supports a robust theme system capable of rendering standard ATS layouts as well as any community `jsonresume-theme-*` from npm.
+The production portfolio runs as a standalone Next.js server on NixOS. [nixos-config](https://github.com/Strange500/nixos-config) pins the site revision and defines separate services for production and the private preview. The footer displays the time the running revision was activated and links to its Git commit.
 
-### Quick Commands
-
-```bash
-# Generate both EN and FR JSON Resumes and PDFs using default themes
-npm run resume
-
-# List all configured and available themes
-npm run resume:themes
-
-# Generate only the English resume
-npm run resume:en
-
-# Generate only the French resume
-npm run resume:fr
-```
-
-### Changing Themes
-
-By default, the English version uses an ATS-friendly single-column layout, and the French version can be customized independently. 
-
-To permanently change the default themes, edit `scripts/themes.config.json`:
-```json
-{
-  "en": "even",
-  "fr": "weasyprint"
-}
-```
-
-You can also test themes on the fly without changing defaults:
-```bash
-# Render EN resume with the 'even' theme and FR with 'flat'
-./scripts/generate-resume.sh --theme-en even --theme-fr flat
-
-# Use a new jsonresume theme from npm and auto-install it
-./scripts/generate-resume.sh --theme-en stackoverflow --install
-```
-
-For full details on how the universal rendering pipeline works (Puppeteer + Chromium + WeasyPrint), see [scripts/README.md](scripts/README.md).
-
-## Deployment with Docker
-
-To deploy this portfolio with Docker, follow these steps:
-
-1. Build the Docker image:
-   ```bash
-   docker build -t next-portfolio .
-   ```
-2. Run the Docker container:
-   ```bash
-    docker run -d -p 3000:3000 next-portfolio
-    ```
-3. Open [http://localhost:3000](http://localhost:3000) in your browser
+The private dashboard at `/admin` shows aggregate traffic, views and reading completion by article and language, and the comment moderation queue. Comments are enabled when the server has an administrator password. Approved comments appear below the article in the language in which they were submitted. The [administration guide](docs/portfolio-admin.md) describes the SQLite storage, password configuration and local review.
