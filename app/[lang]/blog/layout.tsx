@@ -2,6 +2,7 @@ import Link from 'next/link'
 import Background from '@/components/Background'
 import { LanguageSwitcher } from '@/components/LanguageSwitcher'
 import { ModeToggle } from '@/components/ModeToggle'
+import DeploymentInfo from '@/components/DeploymentInfo'
 import { notFound } from 'next/navigation'
 import '@/app/blog.css'
 
@@ -48,6 +49,7 @@ export default async function BlogLayout({
           {fr
             ? 'PROJETS ET RETOURS D’EXPÉRIENCE.'
             : 'PROJECTS AND ENGINEERING NOTES.'}
+          <DeploymentInfo lang={lang} />
         </span>
         <Link href={`/${lang}#contact`}>
           {fr ? 'Échangeons' : 'Get in touch'} ↗

@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import "./narrative.css";
+import "./portfolio-tools.css";
 import "highlight.js/styles/github-dark.css";
 import { ThemeProvider } from '@/components/theme-provider'
 import GlobalControls from '@/components/GlobalControls'
+import PortfolioTraffic from '@/components/PortfolioTraffic'
 
 import localFont from 'next/font/local'
 
@@ -48,6 +50,7 @@ export default function RootLayout({
         disableTransitionOnChange
       >
         <GlobalControls />
+          <PortfolioTraffic />
         {children}
       </ThemeProvider>
       </body>

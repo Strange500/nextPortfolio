@@ -61,6 +61,10 @@ readability choices and links to the visual checks.
 
 ## Configuration
 
+The portfolio can show its deployment date and Git revision and run its own
+traffic dashboard and comment moderation. See [portfolio administration](docs/portfolio-admin.md)
+for storage, authentication and local setup.
+
 ### Custom Projects Data File
 
 By default, project information is loaded from `data/projects.json`. You can specify a custom projects file using the `PROJECTS_FILE_PATH` environment variable:
