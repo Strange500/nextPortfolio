@@ -1,6 +1,18 @@
 import assert from 'node:assert/strict'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, readdir, readFile } from 'node:fs/promises'
+import matter from 'gray-matter'
 import puppeteer from 'puppeteer-core'
+
+async function expectedArticles(lang) {
+  const directory = new URL(`../data/posts/${lang}/`, import.meta.url)
+  const files = (await readdir(directory)).filter(file => file.endsWith('.mdx'))
+  return new Map(await Promise.all(files.map(async file => {
+    const { data } = matter(await readFile(new URL(file, directory), 'utf8'))
+    const slug = file.slice(0, -4)
+    return [`/${lang}/blog/${slug}`, [data.date, data.updated].filter(Boolean)]
+  })))
+}
+
 const b = await puppeteer.launch({
   executablePath: process.env.CHROME_PATH || '/usr/bin/chromium',
   args: ['--no-sandbox', '--disable-dev-shm-usage']
@@ -14,6 +26,7 @@ try {
   const p = await b.newPage()
   p.on('pageerror', e => errors.push(e.message))
   for (const lang of ['fr', 'en']) {
+    const articles = await expectedArticles(lang)
     await p.emulateMediaFeatures([
       { name: 'prefers-color-scheme', value: lang === 'fr' ? 'light' : 'dark' }
     ])
@@ -101,17 +114,11 @@ try {
       )
       await p.screenshot({ path: `${output}/${lang}-${width}-projects.png` })
       await p.goto(`${base}/${lang}/blog`, { waitUntil: 'networkidle0' })
-      assert.equal(
-        await p.$$eval(
-          '.blog-feature-link,.blog-post-row > div > a',
-          es => es.length
-        ),
-        3
-      )
       const slugs = await p.$$eval(
         '.blog-feature-link,.blog-post-row > div > a',
         es => es.map(e => new URL(e.href).pathname)
       )
+      assert.deepEqual([...slugs].sort(), [...articles.keys()].sort())
       for (const path of slugs) {
         await p.goto(`${base}${path}`, { waitUntil: 'networkidle0' })
         await p.waitForFunction(
@@ -128,7 +135,7 @@ try {
         const dates = await p.$$eval('.blog-article-header time', es =>
           es.map(e => e.dateTime)
         )
-        assert.equal(dates.at(-1), '2026-11-20')
+        assert.deepEqual(dates, articles.get(path), `Publication dates for ${path}`)
         await p.screenshot({
           path: `${output}/${lang}-${width}-${path.split('/').at(-1)}.png`
         })
